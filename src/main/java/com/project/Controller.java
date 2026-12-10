@@ -114,11 +114,13 @@ public class Controller implements Initializable {
         isCancelled.set(false);
 
         if (selectedFile != null) {
-            // Enunciado: En el cas d'una petició d'imatge, es mostra un 'thinking...'
+            File fileToProcess = selectedFile; // Guardamos copia segura
+            selectedFile = null;               // Limpiamos la selección actual
+            imgPreview.setImage(null);
+            
             txtConversation.appendText("ChatGPT: Thinking...\n");
-            processImageAndSend(userText);
+            processImageAndSend(userText, fileToProcess);
         } else {
-            // Enunciado: En el cas d'una petició de text, es mostra en mode stream
             txtConversation.appendText("ChatGPT: ");
             executeTextRequest(userText, true);
         }
@@ -142,18 +144,19 @@ public class Controller implements Initializable {
 
     // --- PROCESADO MULTIMODAL (IMAGEN EN SEGUNDO PLANO A BASE64) ---
 
-    private void processImageAndSend(String prompt) {
+    private void processImageAndSend(String prompt, File fileToProcess) {
         Task<String> task = new Task<>() {
             @Override
             protected String call() throws Exception {
-                byte[] bytes = Files.readAllBytes(selectedFile.toPath());
+                byte[] bytes = Files.readAllBytes(fileToProcess.toPath());
                 return Base64.getEncoder().encodeToString(bytes);
             }
         };
 
         task.setOnSucceeded(e -> {
+            if (isCancelled.get()) return; // Si el usuario pulsó Aturar, no enviamos nada
             String base64Image = task.getValue();
-            String mimeType = getMimeType(selectedFile);
+            String mimeType = getMimeType(fileToProcess);
 
             executeImageRequest(prompt, base64Image, mimeType);
         });
